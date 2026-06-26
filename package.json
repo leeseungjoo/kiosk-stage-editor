@@ -37,7 +37,8 @@
       {
         "provider": "github",
         "owner": "leeseungjoo",
-        "repo": "kiosk-stage-editor"
+        "repo": "kiosk-stage-editor",
+        "releaseType": "release"
       }
     ]
   },
