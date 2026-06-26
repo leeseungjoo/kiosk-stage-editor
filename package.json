@@ -36,7 +36,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "OWNER_PLACEHOLDER",
+        "owner": "leeseungjoo",
         "repo": "kiosk-stage-editor"
       }
     ]
