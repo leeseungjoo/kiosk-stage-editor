@@ -1,0 +1,36 @@
+/* =========================================================================
+   fonts.css — 앱 로컬 번들 폰트(@font-face). CDN 미사용(완전 오프라인).
+   파일은 ../../assets/fonts/ 에 위치(woff2). 누락 시 시스템 폴백 스택으로 대체.
+   모든 텍스트는 항상 폴백 스택을 함께 지정한다(state.js FONT_FALLBACK 와 동일).
+   ========================================================================= */
+
+@font-face {
+  font-family: 'Pretendard';
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../assets/fonts/Pretendard-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Pretendard';
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../assets/fonts/Pretendard-Bold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Noto Sans KR';
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../assets/fonts/NotoSansKR-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Noto Sans KR';
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../assets/fonts/NotoSansKR-Bold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Gowun Dodum';
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../assets/fonts/GowunDodum-Regular.woff2') format('woff2');
+}

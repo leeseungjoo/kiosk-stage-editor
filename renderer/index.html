@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<!-- =========================================================================
+     index.html — 에디터 UI 셸. app.js(ES module) 가 전부 배선한다.
+     좌: 레이어 패널 / 중앙: 무대(stage-origin > stage > content/guide/grid/overlay) / 우: 속성 패널
+     ========================================================================= -->
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self' kioskasset:; img-src 'self' kioskasset: data: blob:; font-src 'self' kioskasset:; style-src 'self' 'unsafe-inline'; script-src 'self';">
+  <title>키오스크 스테이지 에디터</title>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <!-- ── 상단 툴바 ──────────────────────────────────────────────────────── -->
+  <header class="toolbar">
+    <div class="tb-group">
+      <button id="btn-open" class="tb primary">프로젝트 폴더 열기</button>
+      <button id="btn-add-image" class="tb">이미지 추가</button>
+      <button id="btn-add-text" class="tb">텍스트 추가</button>
+      <!-- 도형 추가(사각형/원) — 인라인 SVG 아이콘(외부 라이브러리 금지). 활성 대지 중앙에 추가. -->
+      <button id="btn-add-rect" class="tb tb-icon" title="사각형 추가" aria-label="사각형 추가">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        사각형
+      </button>
+      <button id="btn-add-ellipse" class="tb tb-icon" title="원 추가" aria-label="원 추가">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        원
+      </button>
+      <button id="btn-add-guide" class="tb">가이드 이미지 올리기</button>
+    </div>
+    <div class="tb-group">
+      <button id="btn-preview" class="tb">미리보기</button>
+      <button id="btn-export" class="tb">현재 대지 추출(분리)</button>
+      <button id="btn-export-single" class="tb">현재 대지 단일 HTML</button>
+      <button id="btn-export-all" class="tb">전체 추출(분리)</button>
+      <button id="btn-export-all-single" class="tb">전체 단일 HTML</button>
+      <!-- 현재 대지를 실해상도(stageW×stageH) PNG 로 내보내기(에디터 줌 무관, 가이드 제외). -->
+      <button id="btn-export-png" class="tb">현재 대지 PNG</button>
+    </div>
+    <div class="tb-group">
+      <button id="btn-export-portable" class="tb">포터블 JSON 내보내기</button>
+      <button id="btn-import-portable" class="tb">포터블 JSON 불러오기</button>
+    </div>
+    <div class="tb-group">
+      <button id="btn-add-font" class="tb">폰트 추가</button>
+      <button id="btn-load-sysfont" class="tb">시스템 폰트 불러오기</button>
+      <button id="btn-make-shortcut" class="tb">이 폴더 바로가기 만들기</button>
+    </div>
+    <div class="tb-group">
+      <label class="chk"><input type="checkbox" id="toggle-grid"> 격자</label>
+      <label class="chk"><input type="checkbox" id="toggle-snap" checked> 스냅</label>
+    </div>
+    <div class="tb-group zoom">
+      <button id="zoom-out" class="tb sm">−</button>
+      <span id="zoom-label" class="zoom-label">100%</span>
+      <button id="zoom-in" class="tb sm">＋</button>
+      <button id="zoom-fit" class="tb sm">화면맞춤</button>
+      <button id="zoom-100" class="tb sm">100%</button>
+    </div>
+    <div class="tb-group right">
+      <button id="btn-save" class="tb">저장</button>
+      <button id="btn-load" class="tb">불러오기</button>
+      <span id="app-version" class="app-version" title="앱 버전"></span>
+    </div>
+  </header>
+
+  <div class="dir-bar"><span class="dir-key">작업 폴더:</span> <span id="dir-label">미선택 — [프로젝트 폴더 열기]를 누르세요</span></div>
+
+  <!-- ── 자동 업데이트 바(평소 숨김) — update.js 가 update-status 에 따라 표시/숨김 ──
+       다운로드 완료 시 [설치하고 재시작] 노출. 닫아도 다음 종료 때 자동 설치된다. -->
+  <div id="update-bar" class="update-bar" style="display:none">
+    <span class="update-dot" aria-hidden="true"></span>
+    <span id="update-bar-msg" class="update-bar-msg"></span>
+    <button id="update-bar-install" class="update-install" style="display:none">설치하고 재시작</button>
+    <button id="update-bar-dismiss" class="update-dismiss" title="닫기" aria-label="닫기">✕</button>
+  </div>
+
+  <!-- ── 대지(아트보드) 탭 스트립 (툴바 아래, 무대 위) ─────────────────── -->
+  <div class="ab-bar">
+    <div id="ab-tabs" class="ab-tabs"></div>
+    <div class="ab-actions">
+      <button id="ab-add" class="tb sm" title="새 대지 추가">＋ 대지 추가</button>
+      <button id="ab-dup" class="tb sm" title="활성 대지 복제">복제</button>
+      <button id="ab-del" class="tb sm" title="활성 대지 삭제">삭제</button>
+    </div>
+  </div>
+
+  <!-- ── 본문 3분할 ────────────────────────────────────────────────────── -->
+  <main class="layout">
+    <!-- 왼쪽: 레이어 패널 -->
+    <aside class="panel left">
+      <h2 class="panel-title">레이어</h2>
+      <!-- 그룹 묶기/해제/편입(피드백 D + B). 단축키 Ctrl+G / Ctrl+Shift+G 와 동일 동작.
+           Ctrl+G 는 컨텍스트 인지: 선택에 기존 그룹 1개+비그룹이 있으면 새로 만들지 않고 합친다. -->
+      <div class="layer-actions">
+        <button id="btn-group" class="tb sm" title="선택 2개+ 그룹으로 / 기존 그룹이 있으면 합치기 (Ctrl+G)">그룹 묶기</button>
+        <button id="btn-ungroup" class="tb sm" title="선택 그룹 해제 (Ctrl+Shift+G)">그룹 해제</button>
+        <button id="btn-add-to-group" class="tb sm" title="선택한 그룹에 나머지 요소 편입">그룹에 추가</button>
+        <button id="btn-remove-from-group" class="tb sm" title="선택한 멤버를 그룹에서 제외">그룹에서 빼기</button>
+      </div>
+      <ul id="layer-list" class="layer-list"></ul>
+      <h3 class="section-head">가이드 오버레이</h3>
+      <label class="chk small"><input type="checkbox" id="toggle-guide-unlock"> 가이드 잠금 해제</label>
+      <ul id="guide-list" class="layer-list guide"></ul>
+
+      <!-- 에셋 팔레트(피드백 E): 폴더의 assets/ 이미지를 썸네일로. 클릭/드래그로 재참조 추가. -->
+      <div id="asset-palette" class="asset-palette">
+        <h3 class="section-head asset-head" id="asset-section-head" title="접기/펴기">에셋 ▾</h3>
+        <ul id="asset-grid" class="asset-grid"><li class="asset-empty">폴더를 먼저 여세요.</li></ul>
+      </div>
+    </aside>
+
+    <!-- 가운데: 무대 -->
+    <section id="stage-wrap" class="stage-wrap">
+      <!-- stage-origin: pan/zoom 적용 전 변환 원점(좌표계 기준). 위치 고정(0,0). -->
+      <div id="stage-origin">
+        <!-- stage: translate+scale 한 번 적용 -->
+        <div id="stage">
+          <div id="stage-grid" class="stage-grid"></div>
+          <div id="stage-content"></div>     <!-- serialize 로 그린 일반 요소 -->
+          <div id="guide-layer"></div>       <!-- 가이드(항상 최상단) -->
+          <div id="stage-overlay"></div>     <!-- 선택 테두리/핸들/스마트가이드 -->
+        </div>
+      </div>
+      <div id="coord-badge" class="coord-badge"></div>
+      <div id="marquee" class="marquee"></div>
+    </section>
+
+    <!-- 오른쪽: 속성 패널 -->
+    <aside class="panel right">
+      <h2 class="panel-title">속성</h2>
+      <!-- 선택 미리보기(신설): 선택 요소의 썸네일 + 이름 + 타입 라벨. 다중='N개 선택'.
+           내용은 panels.refreshSelectionPreview 가 state 에서 채운다(null-safe). -->
+      <div id="sel-preview" class="sel-preview" style="display:none">
+        <div id="sel-preview-thumb" class="sel-preview-thumb"></div>
+        <div class="sel-preview-meta">
+          <div id="sel-preview-name" class="sel-preview-name"></div>
+          <div id="sel-preview-type" class="sel-preview-type"></div>
+        </div>
+      </div>
+      <div id="prop-empty" class="prop-empty">요소를 선택하세요.</div>
+      <div id="prop-body" style="display:none">
+        <!-- ── 그룹 속성(B) — 그룹 전체 선택 시. 이름 편집 + 그룹 액션(해제/빼기). ── -->
+        <!-- '추가'(gp-add)는 제거: group-props 는 그룹이 빠짐없이 단독 선택일 때만 표시되는데,
+             추가 대상 비그룹 요소를 함께 선택하면 선택이 혼합이 되어 이 섹션이 숨겨진다.
+             따라서 gp-add 는 도달 불가능한 데드엔드였다. '그룹에 추가'는 항상 노출되는
+             레이어 패널의 btn-add-to-group 으로 일원화한다. -->
+        <div id="group-props" class="group-props" style="display:none">
+          <h3 class="section-head">그룹 속성</h3>
+          <label class="full">그룹 이름 <input type="text" id="grp-name" placeholder="그룹 이름"></label>
+          <div class="grp-hint">멤버 <span id="grp-member-count">0</span>개 · 더블클릭으로 그룹에 진입해 자식을 개별 편집합니다. 요소 추가는 레이어 패널의 [그룹에 추가]를 사용하세요.</div>
+          <div class="grp-actions">
+            <button id="gp-ungroup" class="tb sm" title="그룹 해제 (Ctrl+Shift+G)">해제</button>
+            <button id="gp-remove" class="tb sm" title="선택한 자식을 그룹에서 빼기">빼기</button>
+          </div>
+        </div>
+        <!-- 비그룹 다중 선택(B) — 같은 자리에서 '묶기' 버튼 활성. -->
+        <div id="group-make" class="group-props" style="display:none">
+          <div class="grp-actions">
+            <button id="gp-group" class="tb sm" title="선택 2개+ 를 그룹으로 묶기 (Ctrl+G)">묶기</button>
+          </div>
+        </div>
+        <!-- 진입 자식 편집(B) — 요소 일반 속성과 함께 '그룹에서 빼기' 노출. -->
+        <div id="child-group-actions" class="group-props" style="display:none">
+          <div class="grp-actions">
+            <button id="gp-child-remove" class="tb sm" title="이 자식을 그룹에서 빼기">그룹에서 빼기</button>
+          </div>
+        </div>
+        <!-- 레이어 이름 — 단일 요소/가이드 선택 시. 그룹 이름(grp-name) 편집과 동일 패턴.
+             이미지 추가 시 파일명으로 자동 지정된 이름을 여기서 직접 바꾼다(추출 HTML/레이어 패널에 반영). -->
+        <div id="layer-name-props" style="display:none">
+          <label class="full">레이어 이름 <input type="text" id="el-name" placeholder="레이어 이름"></label>
+        </div>
+        <div class="grid2">
+          <label>X <input type="number" id="prop-x" step="1"></label>
+          <label>Y <input type="number" id="prop-y" step="1"></label>
+          <label>W <input type="number" id="prop-w" step="1" min="1"></label>
+          <label>H <input type="number" id="prop-h" step="1" min="1"></label>
+        </div>
+        <label class="full">비율 % <input type="number" id="prop-scale" step="0.1" min="0.1" placeholder="단일 선택 시"></label>
+        <!-- 6방향 정렬(피드백 C). 단일=무대 경계 기준 / 다중=선택 묶음 바운딩박스 기준.
+             각 버튼 인라인 SVG 아이콘(외부 라이브러리 금지). undo 1스텝. -->
+        <div class="align-label">정렬</div>
+        <div class="align-grid">
+          <button id="align-left" class="align-btn" title="왼쪽 정렬" aria-label="왼쪽 정렬">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="2" height="18" rx="1"/><rect x="7" y="6" width="13" height="3" rx="1"/><rect x="7" y="15" width="9" height="3" rx="1"/></svg>
+          </button>
+          <button id="align-cx" class="align-btn" title="가로 중앙" aria-label="가로 중앙">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="11" y="3" width="2" height="18" rx="1"/><rect x="5" y="6" width="14" height="3" rx="1"/><rect x="7" y="15" width="10" height="3" rx="1"/></svg>
+          </button>
+          <button id="align-right" class="align-btn" title="오른쪽 정렬" aria-label="오른쪽 정렬">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="19" y="3" width="2" height="18" rx="1"/><rect x="4" y="6" width="13" height="3" rx="1"/><rect x="8" y="15" width="9" height="3" rx="1"/></svg>
+          </button>
+          <button id="align-top" class="align-btn" title="위 정렬" aria-label="위 정렬">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="18" height="2" rx="1"/><rect x="6" y="7" width="3" height="13" rx="1"/><rect x="15" y="7" width="3" height="9" rx="1"/></svg>
+          </button>
+          <button id="align-cy" class="align-btn" title="세로 중앙" aria-label="세로 중앙">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="11" width="18" height="2" rx="1"/><rect x="6" y="5" width="3" height="14" rx="1"/><rect x="15" y="7" width="3" height="10" rx="1"/></svg>
+          </button>
+          <button id="align-bottom" class="align-btn" title="아래 정렬" aria-label="아래 정렬">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="19" width="18" height="2" rx="1"/><rect x="6" y="4" width="3" height="13" rx="1"/><rect x="15" y="8" width="3" height="9" rx="1"/></svg>
+          </button>
+        </div>
+        <!-- 분배(3개+) + 같은 크기 맞춤(2개+)(B). 인라인 SVG(외부 라이브러리 금지). undo 1스텝. -->
+        <div class="align-extra">
+          <button id="dist-h" class="align-btn" title="가로 분배(3개+, 좌우 끝 고정·사이 간격 균등)" aria-label="가로 분배">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="2" y="6" width="3" height="12" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="19" y="6" width="3" height="12" rx="1"/></svg>
+            가로분배
+          </button>
+          <button id="dist-v" class="align-btn" title="세로 분배(3개+, 상하 끝 고정·사이 간격 균등)" aria-label="세로 분배">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="2" width="12" height="3" rx="1"/><rect x="6" y="10.5" width="12" height="3" rx="1"/><rect x="6" y="19" width="12" height="3" rx="1"/></svg>
+            세로분배
+          </button>
+          <button id="size-w" class="align-btn" title="가로폭 맞춤(2개+, 가장 큰 폭 기준)" aria-label="가로폭 맞춤">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="18" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="15" width="18" height="5" rx="1"/></svg>
+            폭 맞춤
+          </button>
+          <button id="size-h" class="align-btn" title="세로높이 맞춤(2개+, 가장 큰 높이 기준)" aria-label="세로높이 맞춤">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="3" width="6" height="18" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><rect x="15" y="3" width="5" height="18" rx="1"/></svg>
+            높이 맞춤
+          </button>
+        </div>
+        <div class="grid2">
+          <label>회전(°) <input type="number" id="prop-rotation" step="1"></label>
+          <label>레이어 z <input type="number" id="prop-z" step="1" min="1" title="1 = 맨 뒤, 큰 값 = 맨 앞"></label>
+        </div>
+        <label class="full">투명도(%)
+          <span class="color-row">
+            <input type="range" id="prop-opacity" min="0" max="100" value="100">
+            <input type="number" id="prop-opacity-num" class="num-narrow" min="0" max="100" step="1">
+          </span>
+        </label>
+
+        <div id="text-props" style="display:none">
+          <h3 class="section-head">텍스트</h3>
+          <label class="full">내용 <textarea id="prop-text" rows="2"></textarea></label>
+          <label class="full">폰트
+            <select id="prop-font">
+              <option value="Pretendard">Pretendard</option>
+              <option value="Noto Sans KR">Noto Sans KR</option>
+              <option value="Gowun Dodum">Gowun Dodum (둥근)</option>
+              <option value="system">시스템 기본</option>
+            </select>
+          </label>
+          <div id="font-sys-warn" class="font-warn" style="display:none">
+            시스템 폰트는 키오스크 PC엔 없을 수 있습니다. 배포 전 [폰트 추가]로 업로드/번들 권장.
+          </div>
+          <div class="grid2">
+            <label>크기 <input type="number" id="prop-fontsize" step="1" min="1"></label>
+            <label>굵기
+              <input type="number" id="prop-fontweight" list="fontweight-presets" min="100" max="900" step="100" placeholder="100~900">
+              <datalist id="fontweight-presets">
+                <option value="100"></option><option value="200"></option>
+                <option value="300"></option><option value="400"></option>
+                <option value="500"></option><option value="600"></option>
+                <option value="700"></option><option value="800"></option>
+                <option value="900"></option>
+              </datalist>
+            </label>
+            <label class="full">색상
+              <span class="color-row">
+                <input type="color" id="prop-color">
+                <input type="text" id="prop-color-hex" class="hex-input" placeholder="#000000" maxlength="7">
+              </span>
+            </label>
+            <label>줄높이 <input type="number" id="prop-lineheight" step="0.1"></label>
+            <!-- 자간(피드백 A): px, 음수/소수 허용. 양방향 동기화·undo. -->
+            <label>자간(px) <input type="number" id="prop-letterspacing" step="0.1" placeholder="0"></label>
+          </div>
+          <label class="full">정렬
+            <select id="prop-align">
+              <option value="left">왼쪽</option>
+              <option value="center">가운데</option>
+              <option value="right">오른쪽</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- ── 도형 속성(사각형/원) — 도형 선택 시 표시. 채우기/테두리/모서리. ── -->
+        <div id="shape-props" style="display:none">
+          <h3 class="section-head">도형</h3>
+          <label class="full">채우기
+            <span class="color-row">
+              <input type="color" id="prop-fill" value="#cccccc">
+              <input type="text" id="prop-fill-hex" class="hex-input" placeholder="#cccccc" maxlength="7">
+            </span>
+          </label>
+          <label class="full">테두리 색
+            <span class="color-row">
+              <input type="color" id="prop-stroke-color" value="#000000">
+              <input type="text" id="prop-stroke-color-hex" class="hex-input" placeholder="#000000" maxlength="7">
+            </span>
+          </label>
+          <div class="grid2">
+            <label>테두리 두께(px) <input type="number" id="prop-stroke-width" step="1" min="0" placeholder="0"></label>
+            <!-- 모서리 둥글기: rect 전용. ellipse 선택 시 행 전체 숨김. -->
+            <label id="shape-radius-row">모서리(px) <input type="number" id="prop-border-radius" step="1" min="0" placeholder="0"></label>
+          </div>
+        </div>
+
+        <!-- ── 이미지 속성 — 단일 이미지 선택 시 표시. src 만 교체(위치·크기·회전·투명도·이름·groupId 유지). ── -->
+        <div id="image-props" style="display:none">
+          <h3 class="section-head">이미지</h3>
+          <button id="btn-replace-image" class="tb sm" title="이 이미지의 그림만 교체(위치·크기·회전·투명도·이름 유지)">이미지 교체</button>
+          <div class="img-hint">위치·크기·회전·투명도·이름·그룹은 그대로 두고 그림만 바꿉니다.</div>
+        </div>
+      </div>
+
+      <h3 class="section-head">무대</h3>
+      <label class="full">배경색
+        <span class="color-row">
+          <input type="color" id="prop-stage-bg" value="#ffffff">
+          <input type="text" id="prop-stage-bg-hex" class="hex-input" placeholder="#ffffff" maxlength="7">
+        </span>
+      </label>
+      <label class="full">여백색
+        <span class="color-row">
+          <input type="color" id="prop-letterbox" value="#000000">
+          <input type="text" id="prop-letterbox-hex" class="hex-input" placeholder="#000000" maxlength="7">
+        </span>
+      </label>
+      <h3 class="section-head">해상도</h3>
+      <div class="grid2">
+        <label>가로 <input type="number" id="res-w" value="1080" step="1" min="1"></label>
+        <label>세로 <input type="number" id="res-h" value="1920" step="1" min="1"></label>
+      </div>
+      <div class="row">
+        <button id="btn-apply-res" class="tb sm">적용(좌표보존)</button>
+        <button id="btn-gather" class="tb sm">무대 안으로 모으기</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ── 미리보기 오버레이 ─────────────────────────────────────────────── -->
+  <div id="preview-overlay" class="preview-overlay" style="display:none">
+    <button id="preview-close" class="preview-close">닫기 (ESC)</button>
+    <iframe id="preview-frame" class="preview-frame" sandbox="allow-scripts"></iframe>
+  </div>
+
+  <!-- 토스트 -->
+  <div id="toast-host" class="toast-host"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

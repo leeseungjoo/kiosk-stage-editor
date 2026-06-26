@@ -1,0 +1,14 @@
+node_modules/
+dist/
+out/
+.autosave.json
+*.log
+.DS_Store
+
+# 코드서명 인증서 / 비밀 — 절대 커밋 금지
+*.pfx
+*.p12
+*.pem
+.env
+.env.*
+Thumbs.db

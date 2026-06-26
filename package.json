@@ -1,0 +1,47 @@
+{
+  "name": "kiosk-stage-editor",
+  "version": "1.4.0",
+  "description": "플래시 무대 방식의 키오스크 화면 제작 도구 (Electron 데스크톱 앱). 디자인 에셋을 절대좌표로 배치하고 순수 정적 HTML로 추출합니다.",
+  "main": "main.js",
+  "author": "Love Factory",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never",
+    "postdist": "node build/clean-dist.js",
+    "release": "electron-builder --win nsis --publish always",
+    "postrelease": "node build/clean-dist.js"
+  },
+  "devDependencies": {
+    "electron": "^42.5.0",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "com.lovefactory.kiosk-stage-editor",
+    "productName": "키오스크 스테이지 에디터",
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**",
+      "assets/fonts/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "OWNER_PLACEHOLDER",
+        "repo": "kiosk-stage-editor"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.9"
+  }
+}
